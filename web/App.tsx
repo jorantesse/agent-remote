@@ -231,7 +231,7 @@ const KEY_GROUPS: Record<KeyGroup, KeyDef[]> = {
 const SHIFT_TAB_KEY: KeyDef = { label: "⇧Tab", aria: "Shift Tab", seq: "\x1b[Z" };
 
 // AI coding-agent harnesses; their sessions always want Shift+Tab even when idle.
-const AGENT_HARNESS_IDS = new Set(["claude", "claude-local", "pi"]);
+const AGENT_HARNESS_IDS = new Set(["claude", "claude-local", "pi", "codex"]);
 
 // True when a live command line is an agent CLI (e.g. `claude`/`pi` launched
 // from a Terminal session, where only the running command reveals the agent).

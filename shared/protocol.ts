@@ -846,6 +846,8 @@ export interface ChatCapabilities {
   rewind?: boolean;
   /** Rewinding can additionally restore files changed since that prompt. */
   rewindFiles?: boolean;
+  /** Offer model/mode/assistant choices as the backdrop of an empty session. */
+  quickSetup?: boolean;
 }
 
 /** Dry-run answer to "what would rewinding to this prompt do to my files?" —

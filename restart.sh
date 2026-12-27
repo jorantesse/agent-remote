@@ -17,6 +17,7 @@ if [ -f "$UNIT" ] && command -v systemd-run >/dev/null; then
     --working-directory="$PWD" \
     -- bash -c "
       set -o pipefail
+      ./check-native.sh || exit 1
       ./rebuild.sh || exit 1
       systemctl --user reset-failed '${SERVICE}' 2>/dev/null || true
       systemctl --user restart '${SERVICE}'
@@ -34,6 +35,7 @@ if [ -f "$UNIT" ] && command -v systemd-run >/dev/null; then
 fi
 
 # --- Fallbacks: no systemd-run, or the service isn't installed -------------
+./check-native.sh
 ./rebuild.sh
 if [ -f "$UNIT" ]; then
   systemctl --user restart "$SERVICE"

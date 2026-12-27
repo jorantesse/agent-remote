@@ -12,7 +12,7 @@ export interface HarnessConfig {
    * endpoint (e.g. vLLM) via ANTHROPIC_BASE_URL + ANTHROPIC_DEFAULT_*_MODEL, so
    * chat sessions can be tested end-to-end without spending Claude tokens. */
   env?: Record<string, string>;
-  /** Extra CLI args appended to the harness's own (aider: e.g. `--model`). */
+  /** Extra CLI args appended to the harness's own (aider: e.g. `--model`; codex: `-c key=value`). */
   args?: string[];
 }
 
@@ -67,6 +67,8 @@ export interface Config {
      * `claude`, different id/name/env. */
     claudeLocal?: HarnessConfig;
     pi: HarnessConfig;
+    /** Codex via `codex app-server` (adapters/codex.ts). */
+    codex?: HarnessConfig;
     /** Aider via a Python bridge over its scripting API (adapters/aider.ts). */
     aider?: HarnessConfig;
     terminal: HarnessConfig;

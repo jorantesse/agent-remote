@@ -68,7 +68,7 @@ const PERMISSION_MODES: {
   { id: "acceptEdits", label: "Allow all edits", description: "Auto-accept file edits" },
   { id: "auto", label: "Auto", description: "A model classifier approves or denies prompts" },
 ];
-const DEFAULT_MODE: PermissionMode = "default";
+const DEFAULT_MODE: PermissionMode = "acceptEdits";
 
 // Preferred default model, most-wanted first: Opus Plan Mode where the catalog
 // offers it (enterprise), else plain Opus. pickDefault resolves this against the
@@ -311,7 +311,7 @@ export function resolveLocalCli(command: string): string | undefined {
 
 export function createClaudeAdapter(
   cfg: HarnessConfig,
-  overrides?: { id?: string; name?: string },
+  overrides?: { id?: string; name?: string; mode?: PermissionMode },
 ): HarnessAdapter {
   const id = overrides?.id ?? "claude";
   // Point the SDK at the user's installed CLI when present (see resolveLocalCli);
@@ -334,7 +334,7 @@ export function createClaudeAdapter(
       return { command: cfg.command, args: [] };
     },
     createChatSession(opts: SessionOptions): ChatSession {
-      return new ClaudeChatSession(opts, cfg.env, localCli);
+      return new ClaudeChatSession(opts, cfg.env, localCli, overrides?.mode);
     },
   };
 }
@@ -390,7 +390,7 @@ class ClaudeChatSession implements ChatSession {
   private sessionId?: string;
   /** Current model/mode, so a relaunch resumes with the user's picks. */
   private model?: string;
-  private mode: PermissionMode = DEFAULT_MODE;
+  private mode: PermissionMode;
   /** Effort override (undefined = the CLI's configured default). */
   private effort?: EffortLevel;
   /** Full catalog, for the per-model effort levels on a switch. */
@@ -444,7 +444,10 @@ class ClaudeChatSession implements ChatSession {
     /** Locally-installed Claude CLI to drive instead of the SDK's bundled
      * binary (see resolveLocalCli); undefined → SDK uses its own copy. */
     private cliPath?: string,
-  ) {}
+    mode: PermissionMode = DEFAULT_MODE,
+  ) {
+    this.mode = mode;
+  }
 
   start(handlers: ChatSessionHandlers): void {
     this.handlers = handlers;
@@ -452,9 +455,9 @@ class ClaudeChatSession implements ChatSession {
     // render (and survive the relaunch a rewind does).
     this.emit({
       type: "capabilities",
-      capabilities: { rewind: true, rewindFiles: true },
+      capabilities: { rewind: true, rewindFiles: true, quickSetup: true },
     });
-    this.emit({ type: "modes", modes: PERMISSION_MODES, current: DEFAULT_MODE });
+    this.emit({ type: "modes", modes: PERMISSION_MODES, current: this.mode });
     this.launch({ resume: this.opts.resume });
   }
 
@@ -476,7 +479,7 @@ class ClaudeChatSession implements ChatSession {
       prompt: input.stream,
       options: {
         cwd: this.opts.cwd,
-        // default = auto-allow read-only, consult canUseTool for the rest.
+        // Whatever the mode does not auto-allow goes to canUseTool.
         // Switchable at runtime via set-mode → setPermissionMode.
         permissionMode: this.mode,
         model: this.model ?? SEED_MODEL,
