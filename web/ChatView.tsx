@@ -38,7 +38,9 @@ import {
   toolView,
 } from "../shared/render";
 import type { DiffLine, ToolBody } from "../shared/render";
+import { isEmptyChat } from "../shared/chat";
 import type { Client } from "./client";
+import { QuickSetup } from "./QuickSetup";
 import { emojiQuery, matchEmojis, type Emoji } from "./emoji";
 import { linkRuns } from "./linkify";
 import { formatReset, relativeTime } from "./time";
@@ -2595,6 +2597,24 @@ export function ChatView({
           <div className="chat-empty">
             {exited ? "Session ended." : "Send a prompt to get started."}
           </div>
+        )}
+        {state.capabilities.quickSetup && !exited && isEmptyChat(state) && (
+          <QuickSetup
+            models={state.models.map(modelItem)}
+            currentModel={state.currentModel}
+            onModel={(model) =>
+              client.chatAction(sessionId, { type: "set-model", model })
+            }
+            modes={state.modes}
+            currentMode={state.currentMode}
+            onMode={(mode) =>
+              client.chatAction(sessionId, { type: "set-mode", mode })
+            }
+            assistant={state.assistant}
+            onAssistant={(settings) =>
+              client.chatAction(sessionId, { type: "set-assistant", settings })
+            }
+          />
         )}
         {inlineAfter(undefined)}
         {state.messages.map((m) => (

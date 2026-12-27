@@ -60,6 +60,12 @@ if [ "$PI_ENABLED" = "true" ]; then
   PI_COMMAND="$(ask "  Command to launch pi" "pi")"
 fi
 
+CODEX_ENABLED="$(ask_yn "Expose Codex?" "n")"
+CODEX_COMMAND="codex"
+if [ "$CODEX_ENABLED" = "true" ]; then
+  CODEX_COMMAND="$(ask "  Command to launch Codex" "codex")"
+fi
+
 AIDER_ENABLED="$(ask_yn "Expose Aider?" "n")"
 AIDER_COMMAND="aider"
 if [ "$AIDER_ENABLED" = "true" ]; then
@@ -148,6 +154,10 @@ cat > "$CONFIG_FILE" <<EOF
     "pi": {
       "enabled": $PI_ENABLED,
       "command": "$(json_escape "$PI_COMMAND")"
+    },
+    "codex": {
+      "enabled": $CODEX_ENABLED,
+      "command": "$(json_escape "$CODEX_COMMAND")"
     },
     "aider": {
       "enabled": $AIDER_ENABLED,

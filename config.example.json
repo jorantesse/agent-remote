@@ -21,6 +21,10 @@
       "enabled": true,
       "command": "pi"
     },
+    "codex": {
+      "enabled": false,
+      "command": "codex"
+    },
     "aider": {
       "enabled": false,
       "command": "aider",

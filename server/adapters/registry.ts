@@ -3,6 +3,7 @@ import type { HarnessAdapter } from "./types.js";
 import { createClaudeAdapter } from "./claude.js";
 import { createPiAdapter } from "./pi.js";
 import { createAiderAdapter } from "./aider.js";
+import { createCodexAdapter } from "./codex.js";
 import { createShellAdapter } from "./shell.js";
 
 // Builds the set of adapters the backend will expose, based on which harnesses
@@ -20,11 +21,17 @@ export function buildAdapters(config: Config): Map<string, HarnessAdapter> {
     const adapter = createClaudeAdapter(config.harnesses.claudeLocal, {
       id: "claude-local",
       name: "Local Claude",
+      // The e2e tests need edits to raise permission cards.
+      mode: "default",
     });
     adapters.set(adapter.id, adapter);
   }
   if (config.harnesses.pi?.enabled) {
     const adapter = createPiAdapter(config.harnesses.pi);
+    adapters.set(adapter.id, adapter);
+  }
+  if (config.harnesses.codex?.enabled) {
+    const adapter = createCodexAdapter(config.harnesses.codex);
     adapters.set(adapter.id, adapter);
   }
   if (config.harnesses.aider?.enabled) {

@@ -1,6 +1,6 @@
 import type { ChatEffort } from "../../shared/protocol.js";
 
-// Level vocabulary shared by claude (effort) and pi (thinking level).
+// Level vocabulary shared by claude/codex (effort) and pi (thinking level).
 const LABELS: Record<string, string> = {
   off: "Off",
   minimal: "Minimal",
@@ -9,6 +9,8 @@ const LABELS: Record<string, string> = {
   high: "High",
   xhigh: "Extra high",
   max: "Max",
+  ultra: "Ultra",
+  persistent: "Persistent",
 };
 
 export function effortOption(id: string): ChatEffort {
