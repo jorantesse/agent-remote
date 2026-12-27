@@ -103,6 +103,12 @@ export interface FolderMeta {
   restartScript: boolean;
 }
 
+/** `GET /api/auto-pr-work?cwd=` — is there a diff auto-PR could submit now? */
+export interface AutoPrWork {
+  /** False too while a run is already in flight in the folder. */
+  available: boolean;
+}
+
 export interface CommandListing {
   /** Executable files in the cwd itself (names without a leading `./`). */
   local: string[];
@@ -846,8 +852,6 @@ export interface ChatCapabilities {
   rewind?: boolean;
   /** Rewinding can additionally restore files changed since that prompt. */
   rewindFiles?: boolean;
-  /** Offer model/mode/assistant choices as the backdrop of an empty session. */
-  quickSetup?: boolean;
 }
 
 /** Dry-run answer to "what would rewinding to this prompt do to my files?" —

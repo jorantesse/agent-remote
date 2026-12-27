@@ -84,6 +84,21 @@ export function decideFlow(input: {
   return input.diffVsBase ? "pr-only" : "nothing";
 }
 
+/** The repo state a run is planned from. */
+async function readRepoState(folder: string, base: string) {
+  const branch = await currentBranch(folder);
+  const onMain = branch === base || branch === null;
+  const dirty = await isDirty(folder);
+  const diffVsBase = await hasDiffVsBase(folder, `origin/${base}`);
+  return { branch, onMain, dirty, plan: decideFlow({ dirty, onMain, diffVsBase }) };
+}
+
+/** Would a run find anything to submit? Local only (no fetch): it's polled. */
+export async function hasAutoPrWork(folder: string): Promise<boolean> {
+  if (!(await isRepo(folder))) return false;
+  return (await readRepoState(folder, await mainBranch(folder))).plan !== "nothing";
+}
+
 /**
  * Land the session's work: branch, commit, push, open a PR, and — with
  * `autoMerge` — merge it and hand back to Continuity Mode. Called by
@@ -125,12 +140,7 @@ export async function runAutoPr(
   const base = await mainBranch(folder);
   // Best-effort refresh so the base comparison and the later pull are honest.
   await flow.run(["fetch", "origin", base], 60_000);
-  const branch = await currentBranch(folder);
-  const onMain = branch === base || branch === null;
-  const dirty = await isDirty(folder);
-  const diffVsBase = await hasDiffVsBase(folder, `origin/${base}`);
-
-  const plan = decideFlow({ dirty, onMain, diffVsBase });
+  const { branch, onMain, dirty, plan } = await readRepoState(folder, base);
   if (plan === "nothing") {
     note("note", "Nothing to open a PR for", "the tree is clean");
     await returnToBase(ctx, base);

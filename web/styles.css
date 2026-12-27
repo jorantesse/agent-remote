@@ -1832,6 +1832,11 @@ body {
   background: color-mix(in srgb, var(--accent) 20%, var(--raised));
   color: var(--text);
 }
+/* Does something now, unlike the settings beside it. */
+.chat-setup-choices button.chat-setup-action {
+  margin-left: 10px;
+  color: var(--accent);
+}
 .chat-setup-choices button:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 60%, transparent);
