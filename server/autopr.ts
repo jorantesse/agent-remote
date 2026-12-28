@@ -67,6 +67,12 @@ const MERGE_RETRY_DELAY_MS = 10_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How notes name the PR: a `[PR #n](url)` link (see web/linkify.ts) when the url is known. */
+export function prLabel(pr: { prNumber: number | null; prUrl: string | null }): string {
+  const name = pr.prNumber != null ? `PR #${pr.prNumber}` : "PR";
+  return pr.prUrl ? `[${name}](${pr.prUrl})` : name;
+}
+
 /** What the repo state implies for this run. Pure, so the branching is testable:
  * - `nothing`  — clean tree and no divergence from the base: just go back to main
  * - `commit`   — uncommitted work to land before opening a PR
@@ -82,6 +88,21 @@ export function decideFlow(input: {
   // to propose, whatever `diffVsBase` says (it compares the branch to itself).
   if (input.onMain) return "nothing";
   return input.diffVsBase ? "pr-only" : "nothing";
+}
+
+/** The repo state a run is planned from. */
+async function readRepoState(folder: string, base: string) {
+  const branch = await currentBranch(folder);
+  const onMain = branch === base || branch === null;
+  const dirty = await isDirty(folder);
+  const diffVsBase = await hasDiffVsBase(folder, `origin/${base}`);
+  return { branch, onMain, dirty, plan: decideFlow({ dirty, onMain, diffVsBase }) };
+}
+
+/** Would a run find anything to submit? Local only (no fetch): it's polled. */
+export async function hasAutoPrWork(folder: string): Promise<boolean> {
+  if (!(await isRepo(folder))) return false;
+  return (await readRepoState(folder, await mainBranch(folder))).plan !== "nothing";
 }
 
 /**
@@ -125,12 +146,7 @@ export async function runAutoPr(
   const base = await mainBranch(folder);
   // Best-effort refresh so the base comparison and the later pull are honest.
   await flow.run(["fetch", "origin", base], 60_000);
-  const branch = await currentBranch(folder);
-  const onMain = branch === base || branch === null;
-  const dirty = await isDirty(folder);
-  const diffVsBase = await hasDiffVsBase(folder, `origin/${base}`);
-
-  const plan = decideFlow({ dirty, onMain, diffVsBase });
+  const { branch, onMain, dirty, plan } = await readRepoState(folder, base);
   if (plan === "nothing") {
     note("note", "Nothing to open a PR for", "the tree is clean");
     await returnToBase(ctx, base);
@@ -171,7 +187,7 @@ export async function runAutoPr(
     pr = { prNumber: existing.number, prUrl: existing.url };
     note(
       "note",
-      `PR #${existing.number} already open`,
+      `${prLabel(pr)} already open`,
       dirty ? "pushed the new commit to it" : "nothing new to add",
     );
   } else {
@@ -203,10 +219,9 @@ export async function runAutoPr(
     });
     if (!opened) return;
     pr = opened;
-    const created = pr.prNumber != null ? `PR #${pr.prNumber}` : "the PR";
-    note("note", `Opened ${created}`, pr.prUrl ?? undefined);
+    note("note", `Opened ${prLabel(pr)}`);
   }
-  const label = pr.prNumber != null ? `PR #${pr.prNumber}` : "PR";
+  const label = prLabel(pr);
 
   if (!autoMerge) return;
 

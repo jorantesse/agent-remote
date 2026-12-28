@@ -455,7 +455,7 @@ class ClaudeChatSession implements ChatSession {
     // render (and survive the relaunch a rewind does).
     this.emit({
       type: "capabilities",
-      capabilities: { rewind: true, rewindFiles: true, quickSetup: true },
+      capabilities: { rewind: true, rewindFiles: true },
     });
     this.emit({ type: "modes", modes: PERMISSION_MODES, current: this.mode });
     this.launch({ resume: this.opts.resume });

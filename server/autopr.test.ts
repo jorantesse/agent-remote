@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decideFlow } from "./autopr.js";
+import { decideFlow, prLabel } from "./autopr.js";
 
 describe("decideFlow", () => {
   it("commits whenever the tree is dirty", () => {
@@ -28,5 +28,17 @@ describe("decideFlow", () => {
     expect(decideFlow({ dirty: false, onMain: true, diffVsBase: true })).toBe(
       "nothing",
     );
+  });
+});
+
+describe("prLabel", () => {
+  it("links the PR when its url is known", () => {
+    expect(prLabel({ prNumber: 34, prUrl: "https://x/pull/34" })).toBe("[PR #34](https://x/pull/34)");
+    expect(prLabel({ prNumber: null, prUrl: "https://x/pull/34" })).toBe("[PR](https://x/pull/34)");
+  });
+
+  it("falls back to plain text", () => {
+    expect(prLabel({ prNumber: 34, prUrl: null })).toBe("PR #34");
+    expect(prLabel({ prNumber: null, prUrl: null })).toBe("PR");
   });
 });

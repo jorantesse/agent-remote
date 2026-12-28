@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it, expect, beforeAll } from "vitest";
 import { SessionManager } from "./sessions/manager.js";
-import { runAutoPr } from "./autopr.js";
+import { hasAutoPrWork, runAutoPr } from "./autopr.js";
 import { git } from "./git.js";
 import { loadConfig } from "./config.js";
 import { llmStatus, startLlmPolling } from "./llm.js";
@@ -85,6 +85,17 @@ describe.skipIf(!haveGit)("auto-PR: branch, commit, push to a local remote", () 
     };
     await runAutoPr(ctx, { harness: "no-such-harness", command: "/pr" });
   }, 180_000);
+
+  it("offers a run only when there is something to submit", async () => {
+    const repo = join(ROOT, "offer");
+    await git(ROOT, ["clone", "-b", "main", ORIGIN, repo]);
+    expect(await hasAutoPrWork(ROOT)).toBe(false); // not a repo
+    expect(await hasAutoPrWork(repo)).toBe(false); // clean main
+    writeFileSync(join(repo, "untracked.txt"), "x\n");
+    expect(await hasAutoPrWork(repo)).toBe(true);
+    // The run's own repo: clean tree, but its branch diverges from main.
+    expect(await hasAutoPrWork(WORK)).toBe(true);
+  });
 
   it("cuts a branch named after the committer, off main", async () => {
     const branch = (await git(WORK, ["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim();

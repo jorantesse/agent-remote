@@ -620,6 +620,7 @@ function Linked({ text }: { text: string }) {
             target="_blank"
             rel="noreferrer noopener"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
           >
             {run.text}
           </a>
@@ -2598,9 +2599,10 @@ export function ChatView({
             {exited ? "Session ended." : "Send a prompt to get started."}
           </div>
         )}
-        {state.capabilities.quickSetup && !exited && isEmptyChat(state) && (
+        {!exited && isEmptyChat(state) && (
           <QuickSetup
-            models={state.models.map(modelItem)}
+            // A provider-grouped catalog (dozens of models) belongs in the header menus.
+            models={state.models.some((m) => m.group) ? [] : state.models.map(modelItem)}
             currentModel={state.currentModel}
             onModel={(model) =>
               client.chatAction(sessionId, { type: "set-model", model })
@@ -2614,6 +2616,9 @@ export function ChatView({
             onAssistant={(settings) =>
               client.chatAction(sessionId, { type: "set-assistant", settings })
             }
+            folder={folder}
+            active={active}
+            onRunAutoPr={runAutoPr}
           />
         )}
         {inlineAfter(undefined)}

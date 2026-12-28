@@ -74,12 +74,14 @@ import { attachAssistant } from "./assistant.js";
 import { attachSuggestions } from "./suggestions.js";
 import { attachModelNames } from "./modelNames.js";
 import { attachTurnRouter } from "./turnRouter.js";
+import { hasAutoPrWork } from "./autopr.js";
 import { attachContinuity } from "./continuity.js";
 import { attachSessionTools, externalAssistant } from "./sessionTools.js";
 import { startMcpServer } from "./mcpServer.js";
 import type {
   ChatImageRef,
   ClientMessage,
+  AutoPrWork,
   FolderMeta,
   HarnessInfo,
   ServerMessage,
@@ -268,6 +270,25 @@ function routeAfterAuth(req: IncomingMessage, res: ServerResponse): void {
     void hasRestartScript(cwd).then((restartScript) => {
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify({ restartScript } satisfies FolderMeta));
+    });
+    return;
+  }
+  if (req.method === "GET" && url.startsWith("/api/auto-pr-work?")) {
+    if (!authedUser(req, config)) return sendUnauthorized(res);
+    const cwd = new URL(url, "http://x").searchParams.get("cwd") ?? "";
+    if (!listFolders().some((f) => f.path === cwd)) {
+      res.statusCode = 400;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ message: "Unknown folder." }));
+      return;
+    }
+    void hasAutoPrWork(cwd).then((work) => {
+      // Any session's run works on this same tree; don't offer a second one.
+      const running = manager
+        .list()
+        .some((s) => s.folder === cwd && manager.assistantWork(s.id).includes("auto-pr"));
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ available: work && !running } satisfies AutoPrWork));
     });
     return;
   }

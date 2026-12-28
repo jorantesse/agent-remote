@@ -266,6 +266,8 @@ export class SessionManager {
     const replaced =
       old?.chat &&
       isEmptyChat(old.chat) &&
+      // e.g. an auto-PR started from the quick setup: removal would kill its PR session.
+      !this.assistantWork(old.info.id).length &&
       old.info.folder === info.folder &&
       !old.info.parentId
         ? old.info.id
