@@ -620,6 +620,7 @@ function Linked({ text }: { text: string }) {
             target="_blank"
             rel="noreferrer noopener"
             onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
           >
             {run.text}
           </a>

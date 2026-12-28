@@ -67,6 +67,12 @@ const MERGE_RETRY_DELAY_MS = 10_000;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** How notes name the PR: a `[PR #n](url)` link (see web/linkify.ts) when the url is known. */
+export function prLabel(pr: { prNumber: number | null; prUrl: string | null }): string {
+  const name = pr.prNumber != null ? `PR #${pr.prNumber}` : "PR";
+  return pr.prUrl ? `[${name}](${pr.prUrl})` : name;
+}
+
 /** What the repo state implies for this run. Pure, so the branching is testable:
  * - `nothing`  — clean tree and no divergence from the base: just go back to main
  * - `commit`   — uncommitted work to land before opening a PR
@@ -181,7 +187,7 @@ export async function runAutoPr(
     pr = { prNumber: existing.number, prUrl: existing.url };
     note(
       "note",
-      `PR #${existing.number} already open`,
+      `${prLabel(pr)} already open`,
       dirty ? "pushed the new commit to it" : "nothing new to add",
     );
   } else {
@@ -213,10 +219,9 @@ export async function runAutoPr(
     });
     if (!opened) return;
     pr = opened;
-    const created = pr.prNumber != null ? `PR #${pr.prNumber}` : "the PR";
-    note("note", `Opened ${created}`, pr.prUrl ?? undefined);
+    note("note", `Opened ${prLabel(pr)}`);
   }
-  const label = pr.prNumber != null ? `PR #${pr.prNumber}` : "PR";
+  const label = prLabel(pr);
 
   if (!autoMerge) return;
 

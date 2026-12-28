@@ -45,6 +45,18 @@ describe("linkRuns", () => {
     ]);
   });
 
+  it("links a labelled url", () => {
+    expect(linkRuns("[PR #34](https://x.dev/pull/34) already open")).toEqual([
+      { text: "PR #34", url: "https://x.dev/pull/34" },
+      { text: " already open" },
+    ]);
+  });
+
+  it("leaves a labelled non-http target as text", () => {
+    const text = "[x](javascript:alert)";
+    expect(linkRuns(text)).toEqual([{ text }]);
+  });
+
   it("ignores a bare domain", () => {
     expect(linkRuns("github.com/x")).toEqual([{ text: "github.com/x" }]);
   });

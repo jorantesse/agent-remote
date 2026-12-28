@@ -10,7 +10,8 @@ export type LinkRun =
 // Deliberately narrow: http(s) only, no bare-domain or www guessing — this runs
 // over machine-written notes and stderr, where a false positive is worse than a
 // missed link.
-const URL_RE = /https?:\/\/[^\s<>"']+/g;
+// `[label](url)` is the one markup allowed, so a note can link "PR #34".
+const URL_RE = /\[([^[\]]+)\]\((https?:\/\/[^\s<>"'()]+)\)|https?:\/\/[^\s<>"']+/g;
 
 // Trailing characters that are almost always sentence punctuation, not URL.
 // A closing bracket only counts as punctuation when it has no opener in the URL
@@ -40,12 +41,13 @@ export function linkRuns(text: string): LinkRun[] {
   const runs: LinkRun[] = [];
   let last = 0;
   for (const m of text.matchAll(URL_RE)) {
-    const url = trimUrl(m[0]);
+    const labelled = m[1] !== undefined;
+    const url = labelled ? m[2] : trimUrl(m[0]);
     if (!url) continue;
     const start = m.index!;
     if (start > last) runs.push({ text: text.slice(last, start) });
-    runs.push({ text: url, url });
-    last = start + url.length;
+    runs.push({ text: labelled ? m[1] : url, url });
+    last = start + (labelled ? m[0].length : url.length);
   }
   if (last < text.length) runs.push({ text: text.slice(last) });
   return runs;
