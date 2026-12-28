@@ -2594,10 +2594,8 @@ export function ChatView({
         </div>
       )}
       <div className="chat-scroll" ref={scrollRef} onScroll={onScroll}>
-        {state.messages.length === 0 && !state.streaming && (
-          <div className="chat-empty">
-            {exited ? "Session ended." : "Send a prompt to get started."}
-          </div>
+        {exited && state.messages.length === 0 && !state.streaming && (
+          <div className="chat-empty">Session ended.</div>
         )}
         {!exited && isEmptyChat(state) && (
           <QuickSetup

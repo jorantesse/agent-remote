@@ -60,7 +60,8 @@ function Row({
   return (
     <div className="chat-setup-row" role="group" aria-label={title}>
       <div className="chat-setup-title">{title}</div>
-      <div className="chat-setup-choices">
+      {/* Keep composer focus, else the mobile keyboard closes. */}
+      <div className="chat-setup-choices" onMouseDown={(e) => e.preventDefault()}>
         {choices.map((c) => (
           <button
             key={c.id}
