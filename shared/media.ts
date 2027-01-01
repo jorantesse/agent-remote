@@ -2,7 +2,7 @@
 // and the server's content-type can never disagree. Deliberately excludes .svg:
 // it's text and stays editable in CodeMirror.
 
-export type MediaKind = "image" | "video";
+export type MediaKind = "image" | "video" | "audio";
 
 const MEDIA_TYPES: Record<string, { kind: MediaKind; mime: string }> = {
   jpg: { kind: "image", mime: "image/jpeg" },
@@ -17,6 +17,15 @@ const MEDIA_TYPES: Record<string, { kind: MediaKind; mime: string }> = {
   m4v: { kind: "video", mime: "video/mp4" },
   webm: { kind: "video", mime: "video/webm" },
   mov: { kind: "video", mime: "video/quicktime" },
+  mp3: { kind: "audio", mime: "audio/mpeg" },
+  wav: { kind: "audio", mime: "audio/wav" },
+  m4a: { kind: "audio", mime: "audio/mp4" },
+  aac: { kind: "audio", mime: "audio/aac" },
+  ogg: { kind: "audio", mime: "audio/ogg" },
+  oga: { kind: "audio", mime: "audio/ogg" },
+  opus: { kind: "audio", mime: "audio/ogg" },
+  flac: { kind: "audio", mime: "audio/flac" },
+  weba: { kind: "audio", mime: "audio/webm" },
 };
 
 // Extension of the last path segment ("dir.png/notes" has none), lowercased.
@@ -27,7 +36,7 @@ function extOf(path: string): string {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
 }
 
-/** "image" | "video" for a previewable extension, else null. */
+/** Kind for a previewable extension, else null. */
 export function mediaKindFor(path: string): MediaKind | null {
   return MEDIA_TYPES[extOf(path)]?.kind ?? null;
 }

@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  backgroundTasks,
+  isAgentTask,
   isHumanTurn,
   notificationToolId,
   parseAgentMeta,
@@ -184,5 +186,39 @@ describe("parseOrigins", () => {
   it("survives a truncated trailing line (the file is appended to live)", () => {
     expect(() => parseOrigins('{"uuid":"a","origin":{"kind":"peer"}}\n{"uuid":"b","ori')).not.toThrow();
     expect(parseOrigins('{"uuid":"a","origin":{"kind":"peer"}}\n{"uuid":"b","ori').size).toBe(1);
+  });
+});
+
+describe("background tasks", () => {
+  const shell = { task_id: "a", task_type: "local_bash", description: "sleep 6" };
+
+  it("labels kinds and drops ambient watchers", () => {
+    const got = backgroundTasks(
+      [
+        shell,
+        { task_id: "b", task_type: "local_agent", subagent_type: "Explore", description: "Look" },
+        { task_id: "c", task_type: "some_new_kind", description: "x" },
+        { task_id: "d", task_type: "local_bash", description: "watch", ambient: true },
+      ],
+      [],
+      5,
+    );
+    expect(got.map((t) => [t.id, t.kind])).toEqual([
+      ["a", "Shell"],
+      ["b", "Explore"],
+      ["c", "some new kind"],
+    ]);
+  });
+
+  it("keeps a task's start time when the set changes around it", () => {
+    const first = backgroundTasks([shell], [], 100);
+    const next = backgroundTasks([shell, { ...shell, task_id: "b" }], first, 900);
+    expect(next.map((t) => t.startedAt)).toEqual([100, 900]);
+  });
+
+  it("only treats agent tasks as sub-agents", () => {
+    expect(isAgentTask({ task_type: "local_bash" })).toBe(false);
+    expect(isAgentTask({ task_type: "local_agent" })).toBe(true);
+    expect(isAgentTask({ subagent_type: "Explore" })).toBe(true);
   });
 });

@@ -55,6 +55,7 @@ import { fetchMe, logout } from "./auth";
 import { SettingsButton, SettingsPage } from "./Settings";
 import { SudoPromptDialog } from "./SudoPrompt";
 import { displayPath, folderName } from "./paths";
+import { backgroundLabel } from "./backgroundLabel";
 import { relativeTime } from "./time";
 
 // Client-only "file edit" tab: lives alongside PTY sessions but is backed by
@@ -249,6 +250,8 @@ function sessionMeta(s: SessionInfo, home: string): string {
   if (s.status === "exited")
     return s.stopped ? "closed" : `exited (${s.exitCode ?? "?"})`;
   if (s.currentCommand) return s.currentCommand;
+  // Idle, but work it started is still going.
+  if (s.backgroundTasks) return backgroundLabel(s.backgroundTasks);
   if (s.content) return s.content.path;
   return s.cwd === s.folder ? "running" : displayPath(s.cwd, home);
 }

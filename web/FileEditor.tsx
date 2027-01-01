@@ -614,6 +614,15 @@ export function FileEditor({
               alt={baseName(preview.path)}
               onError={() => setPreviewError(true)}
             />
+          ) : preview.kind === "audio" ? (
+            <audio
+              key={preview.path}
+              className="editor-preview-audio"
+              src={mediaUrl(preview.path)}
+              controls
+              preload="metadata"
+              onError={() => setPreviewError(true)}
+            />
           ) : (
             <video
               key={preview.path}

@@ -489,6 +489,7 @@ export class SessionManager {
         : { type: "command-end", exitCode: 0, at: Date.now() };
       for (const l of this.listeners) l.onEvent?.(info.id, mirrored);
     }
+    if (event.type === "background-tasks") info.backgroundTasks = event.tasks.length;
     for (const l of this.listeners) l.onChatEvent?.(info.id, event);
     // After the fan-out: turn-end listeners saw `scheduled` non-empty and stood
     // down (turn router, suggestions, wait_session), so the scheduled prompt

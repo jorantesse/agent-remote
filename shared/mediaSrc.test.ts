@@ -27,12 +27,13 @@ describe("resolveMediaSrc", () => {
       expect(r).toMatchObject({ kind: "local", path: "a.png" });
     });
 
-    it("tells videos apart", () => {
+    it("tells videos and audio apart", () => {
       expect(resolveMediaSrc("demo.mp4", CWD)).toMatchObject({
         kind: "local",
         media: "video",
         path: "demo.mp4",
       });
+      expect(resolveMediaSrc("out/a.mp3", CWD)).toMatchObject({ kind: "local", media: "audio" });
     });
   });
 
@@ -73,7 +74,7 @@ describe("resolveMediaSrc", () => {
       const r = resolveMediaSrc("/tmp/shot.png", CWD);
       expect(r.kind === "blocked" && r.reason).toMatch(/outside the workspace/);
       const t = resolveMediaSrc("notes.txt", CWD);
-      expect(t.kind === "blocked" && t.reason).toMatch(/not an image or video/);
+      expect(t.kind === "blocked" && t.reason).toMatch(/not an image, video or audio file/);
     });
 
     it("caps data URLs", () => {

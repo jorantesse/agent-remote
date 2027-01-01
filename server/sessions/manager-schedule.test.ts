@@ -173,3 +173,18 @@ describe("scheduled prompts", () => {
     expect(h.actions.at(-1)).toMatchObject({ type: "prompt", images: [img] });
   });
 });
+
+describe("background tasks", () => {
+  it("mirrors the count onto SessionInfo, independent of busy", () => {
+    const h = harness();
+    const task = { id: "t", kind: "Shell", description: "sleep 9", startedAt: 1 };
+    h.emit({ type: "background-tasks", tasks: [task] });
+    h.emit({ type: "busy", busy: false });
+    expect(h.manager.sessionInfo(h.id)).toMatchObject({
+      currentCommand: null,
+      backgroundTasks: 1,
+    });
+    h.emit({ type: "background-tasks", tasks: [] });
+    expect(h.manager.sessionInfo(h.id)!.backgroundTasks).toBe(0);
+  });
+});

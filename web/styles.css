@@ -1021,6 +1021,12 @@ body {
   border-radius: var(--r-md);
 }
 
+/* Only a control strip: stretching it to the pane's height would misplace it. */
+.editor-preview-audio {
+  color-scheme: dark; /* else the native player is glaring white */
+  width: min(480px, 90%);
+}
+
 /* Deliberately near-invisible so it never competes with the media. White on
    arbitrary media is one of the non-theme exceptions — no palette var stays
    legible over a photo. */
@@ -2165,6 +2171,24 @@ body {
   height: auto;
   border-radius: var(--r-sm);
   background: var(--raised);
+}
+/* Spans, not a figure: marked puts media inside a <p>. */
+.chat-md-audio-box {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 320px;
+  max-width: 100%;
+}
+.chat-md-audio-label {
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.chat-md-audio {
+  color-scheme: dark; /* else the native player is glaring white */
+  display: block;
+  width: 100%;
 }
 /* Blocked/remote/missing media: a chip naming the path, never a broken icon. */
 .chat-md .chat-md-media-blocked {
@@ -3667,6 +3691,42 @@ button.auto-press::after {
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 20%, var(--raised));
 }
+.chat-tasks-wrap + .chat-usage-wrap {
+  margin-left: 0; /* the tasks chip already takes the auto margin */
+}
+.chat-tasks-btn {
+  width: auto;
+  gap: 6px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.chat-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.chat-tasks-item {
+  padding: 6px 8px;
+  border-radius: var(--r-sm);
+  background: var(--raised);
+}
+.chat-tasks-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.chat-tasks-desc {
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
 .chat-usage-panel {
   position: absolute;
   top: calc(100% + 8px);
@@ -3795,6 +3855,13 @@ button.auto-press::after {
   padding-top: 8px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.chat-usage-estimate {
+  font-variant-numeric: tabular-nums;
+}
+.chat-usage-estimate .chat-usage-legend {
+  margin-top: 6px;
 }
 
 /* --- slash-command palette ----------------------------------------------- */

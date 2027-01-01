@@ -100,6 +100,8 @@ Codex runs through `codex app-server` with whatever login `codex login` set up
 (ChatGPT plan or API key); `harnesses.codex.args` adds flags (e.g.
 `-c key=value`). By default every edit and every command that isn't read-only
 asks first; the "Auto (sandbox)" mode needs unprivileged user namespaces.
+With an API key, the usage button shows an estimated session cost (OpenAI list
+prices, maintained in `server/adapters/codex-cost.ts`).
 Aider runs through a small Python bridge under aider's own interpreter (found
 via the `aider` launcher's shebang), always in the `diff-fenced`
 SEARCH/REPLACE edit format; your `~/.aider.conf.yml` still applies, and

@@ -29,6 +29,7 @@ import {
 import { zodParam } from "../hostToolSchema.js";
 import type { HarnessConfig } from "../config.js";
 import type {
+  BackgroundTask,
   ChatAction,
   ChatEvent,
   ChatImageRef,
@@ -419,6 +420,8 @@ class ClaudeChatSession implements ChatSession {
     string,
     { agentType?: string; description?: string }
   >();
+  /** Live background tasks, as last emitted. */
+  private background: BackgroundTask[] = [];
   /** tool-call id → on-disk sub-agent id for a resumed session; built once. */
   private subagents?: Record<string, SubagentEntry>;
   /** uuid → provenance for the resumed transcript (see parseOrigins): the one
@@ -991,6 +994,12 @@ class ClaudeChatSession implements ChatSession {
     else this.emit({ type: "agent-event", toolId: parent, event });
   }
 
+  private setBackground(tasks: BackgroundTask[]): void {
+    if (!tasks.length && !this.background.length) return;
+    this.background = tasks;
+    this.emit({ type: "background-tasks", tasks });
+  }
+
   /** Streaming state for a thread, created on first use. */
   private streamCtx(parent: string | null): StreamCtx {
     const key = parent ?? "";
@@ -1154,6 +1163,8 @@ class ClaudeChatSession implements ChatSession {
     this.teardown();
     this.busy = false;
     this.streams.clear();
+    // Tasks die with their CLI process, and the next one reports nothing at start.
+    this.setBackground([]);
     // forkSession gives the relaunch a new session id and remaps every uuid, so
     // both caches keyed against the old one are stale.
     this.subagents = undefined;
@@ -1194,6 +1205,7 @@ class ClaudeChatSession implements ChatSession {
         });
       }
     } finally {
+      if (generation === this.generation) this.setBackground([]);
       if (generation === this.generation) this.handlers?.onExit(this.errored ? 1 : 0);
     }
   }
@@ -1267,11 +1279,14 @@ class ClaudeChatSession implements ChatSession {
           // Earliest, most explicit sub-agent signal (the lazy noteAgent above
           // covers harnesses/paths that never send it).
           const task = msg as unknown as TaskMessage;
-          if (task.tool_use_id)
+          // Slow shell commands are tasks too — only agents have a transcript.
+          if (task.tool_use_id && isAgentTask(task))
             this.noteAgent(task.tool_use_id, {
               agentType: task.subagent_type,
               description: task.description,
             });
+        } else if (msg.subtype === "background_tasks_changed") {
+          this.setBackground(backgroundTasks(msg.tasks, this.background));
         } else if (msg.subtype === "task_notification") {
           // A background task finished. For a sub-agent that's its report, which
           // belongs in the nested transcript; for anything else (a backgrounded
@@ -1286,7 +1301,10 @@ class ClaudeChatSession implements ChatSession {
               toolId: task.tool_use_id,
               report: task.summary,
             });
-          else this.systemMessage(taskLine(task));
+          // Foreground commands notify too; their result is in the tool call.
+          // (The task leaves the live set only after this message.)
+          else if (this.background.some((t) => t.id === task.task_id))
+            this.systemMessage(taskLine(task));
         }
         break;
       case "user": {
@@ -1667,6 +1685,8 @@ interface StreamCtx {
 
 /** The `system`/`task_*` sub-agent lifecycle messages, loosely typed. */
 interface TaskMessage {
+  task_id?: string;
+  task_type?: string;
   tool_use_id?: string;
   subagent_type?: string;
   description?: string;
@@ -1789,6 +1809,47 @@ export function parseOrigins(jsonl: string): Map<string, TurnOrigin> {
 interface TurnOrigin {
   kind?: unknown;
   body?: unknown;
+}
+
+/** Does this `task_started` belong to a sub-agent (vs. a shell command, …)? */
+export function isAgentTask(task: {
+  task_type?: string;
+  subagent_type?: string;
+}): boolean {
+  return !!task.subagent_type || task.task_type === "local_agent";
+}
+
+const TASK_KINDS: Record<string, string> = {
+  local_bash: "Shell",
+  local_agent: "Agent",
+  local_workflow: "Workflow",
+  mcp_task: "MCP",
+};
+
+/** The CLI's full live set → ours. It sends no start times, so a task keeps the
+ * one from when we first saw it. Ambient entries (watchers) aren't activity. */
+export function backgroundTasks(
+  tasks: {
+    task_id: string;
+    task_type: string;
+    subagent_type?: string;
+    description: string;
+    ambient?: boolean;
+  }[],
+  prev: BackgroundTask[],
+  now = Date.now(),
+): BackgroundTask[] {
+  return tasks
+    .filter((t) => !t.ambient)
+    .map((t) => ({
+      id: t.task_id,
+      kind:
+        t.subagent_type ??
+        TASK_KINDS[t.task_type] ??
+        t.task_type.replace(/_/g, " "),
+      description: truncate(t.description, 500),
+      startedAt: prev.find((p) => p.id === t.task_id)?.startedAt ?? now,
+    }));
 }
 
 /** One line for a finished background task. `summary` is the CLI's own

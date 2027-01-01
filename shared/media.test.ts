@@ -19,6 +19,8 @@ describe("mediaKindFor", () => {
   it("is case-insensitive", () => {
     expect(mediaKindFor("PHOTO.JPG")).toBe("image");
     expect(mediaKindFor("Clip.MP4")).toBe("video");
+    for (const ext of ["mp3", "wav", "m4a", "aac", "ogg", "oga", "opus", "flac", "weba"])
+      expect(mediaKindFor(`sound.${ext}`)).toBe("audio");
   });
 
   it("leaves everything else to the text editor", () => {
@@ -45,6 +47,8 @@ describe("mediaTypeFor", () => {
     // x-m4v is Safari-only.
     expect(mediaTypeFor("a.m4v")).toBe("video/mp4");
     expect(mediaTypeFor("a.mov")).toBe("video/quicktime");
+    expect(mediaTypeFor("a.mp3")).toBe("audio/mpeg");
+    expect(mediaTypeFor("a.opus")).toBe("audio/ogg");
     expect(mediaTypeFor("a.txt")).toBeNull();
   });
 
