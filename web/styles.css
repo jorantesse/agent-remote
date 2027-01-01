@@ -1881,6 +1881,8 @@ body {
 .chat-turn.user .chat-bubble.user {
   align-self: auto;
   max-width: 100%;
+  /* Else a wide <pre> sets the row item's min width and it overflows. */
+  min-width: 0;
 }
 
 /* Faded via --muted, NOT via opacity: there's no hover on touch, so the resting
