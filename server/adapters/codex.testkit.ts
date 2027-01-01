@@ -52,6 +52,8 @@ export class FakeResponses {
   private replies: FakeReply[] = [];
   /** Answers matching requests out of band (sub-agents race the main script). */
   route?: (r: FakeRequest) => FakeReply | undefined;
+  /** Token usage every response reports. */
+  usage: Record<string, unknown> = { input_tokens: 1, output_tokens: 1, total_tokens: 2 };
   private server!: Server;
   readonly home = mkdtempSync(join(tmpdir(), "codex-home-"));
 
@@ -88,7 +90,7 @@ export class FakeResponses {
         send("response.completed", {
           response: {
             id: `resp_${seq}`,
-            usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 },
+            usage: f.usage,
           },
         });
         res.end();

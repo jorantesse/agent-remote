@@ -707,6 +707,26 @@ describe("markdown images from agents", () => {
     expect(html).not.toContain("<img");
   });
 
+  it("renders audio as a labelled <audio>", () => {
+    const html = renderMarkdown("![Take <2>](out/take.mp3)", CWD);
+    expect(html).toContain('<audio class="chat-md-audio" src="/api/media?');
+    expect(html).toContain("controls");
+    expect(html).toContain('data-path="out/take.mp3"');
+    expect(html).toContain('<span class="chat-md-audio-label">Take &lt;2&gt;</span>');
+    expect(html).not.toContain("<img");
+    // No alt → the file name.
+    expect(renderMarkdown("![](out/take.mp3)", CWD)).toContain(">take.mp3</span>");
+  });
+
+  it("never loads remote or outside audio, and names it as audio", () => {
+    const remote = renderMarkdown("![x](https://evil.example/a.mp3?leak=1)", CWD);
+    expect(remote).not.toContain("<audio");
+    expect(remote).toContain("External audio: x");
+    const outside = renderMarkdown("![x](/tmp/a.mp3)", CWD);
+    expect(outside).not.toContain("<audio");
+    expect(outside).toContain("Audio not shown: x");
+  });
+
   it("escapes alt and title", () => {
     const html = renderMarkdown('![<b>x</b>"](a.png "t\\"<i>")', CWD);
     expect(html).not.toContain("<b>");

@@ -154,6 +154,14 @@ export class Client {
         const next = applyChatEvent(prev, msg.event);
         this.chatStates.set(msg.sessionId, next);
         this.emitChat(msg.sessionId, next);
+        // Same mirror the server keeps on SessionInfo, for the session list.
+        if (msg.event.type === "background-tasks") {
+          const backgroundTasks = msg.event.tasks.length;
+          this.sessions = this.sessions.map((s) =>
+            s.id === msg.sessionId ? { ...s, backgroundTasks } : s,
+          );
+          this.emitSessions();
+        }
         break;
       }
       case "sessionEvent": {

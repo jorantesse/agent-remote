@@ -15,6 +15,7 @@ import type {
   ChatUsage,
   ToolImage,
 } from "../../shared/protocol.js";
+import { estimateCost, sessionRollouts } from "./codex-cost.js";
 import { effortOption } from "./effort.js";
 import type {
   ChatSession,
@@ -680,6 +681,7 @@ class CodexChatSession implements ChatSession {
   private effort: string | null = null;
   private skills: Skill[] = [];
   private chatgpt = false;
+  private codexHome = "";
   private sandboxWarning?: string;
 
   /** Sub-agent thread → its nested transcript. */
@@ -782,10 +784,11 @@ class CodexChatSession implements ChatSession {
   // --- startup ---
 
   private async handshake(): Promise<void> {
-    await this.call("initialize", {
+    const init = await this.call("initialize", {
       clientInfo: { name: "agent_remote", title: "agent-remote", version: "0" },
       capabilities: { experimentalApi: true, requestAttestation: false },
     });
+    this.codexHome = str(init.codexHome);
     this.write({ method: "initialized" });
 
     const { approvalPolicy, sandbox } = modePolicy(this.mode);
@@ -859,8 +862,7 @@ class CodexChatSession implements ChatSession {
       type: "commands",
       commands: [
         ...COMMANDS,
-        // API-key sessions have no plan limits to chart.
-        ...(this.chatgpt ? [{ name: "usage", description: "Plan limits" }] : []),
+        { name: "usage", description: this.chatgpt ? "Plan limits" : "Estimated session cost" },
         ...this.skills.map((s) => ({ name: s.name, description: s.description })),
       ],
     });
@@ -1340,10 +1342,18 @@ class CodexChatSession implements ChatSession {
   }
 
   private async usage(): Promise<void> {
-    const res = this.chatgpt
-      ? await this.call("account/rateLimits/read", null).catch(() => ({}) as Json)
-      : {};
-    this.emit({ type: "usage", usage: codexUsage((res.rateLimits as Json | undefined) ?? null) });
+    if (this.chatgpt) {
+      const res = await this.call("account/rateLimits/read", null).catch(() => ({}) as Json);
+      return this.emit({ type: "usage", usage: codexUsage((res.rateLimits as Json | undefined) ?? null) });
+    }
+    // Pay-per-token: no plan limits, but a cost. Unreadable files just leave it out.
+    const usage = codexUsage(null);
+    try {
+      const { usd, estimate } = estimateCost(await sessionRollouts(this.codexHome, this.threadId));
+      usage.sessionCostUsd = usd;
+      usage.costEstimate = estimate;
+    } catch {}
+    this.emit({ type: "usage", usage });
   }
 }
 

@@ -336,6 +336,61 @@ describe.skipIf(!have)("codex (live binary, fake API)", { concurrent: true }, ()
     expect(d.texts().join()).not.toContain("child says hi");
   }));
 
+  it("estimates an API-key session's cost across rewind, resume and sub-agents", () => world(async (w) => {
+    const { api } = w;
+    api.usage = {
+      input_tokens: 100_000,
+      input_tokens_details: { cached_tokens: 50_000 },
+      output_tokens: 1_000,
+      total_tokens: 101_000,
+    };
+    const cost = async (d: Driver) => {
+      const n = d.events.length;
+      d.act({ type: "usage" });
+      await d.until("usage", () => d.events.slice(n).some((e) => e.type === "usage"));
+      const u = d.state.usage!;
+      // Every request reports the same usage, so the tokens count the requests.
+      return { usd: u.sessionCostUsd, requests: u.costEstimate!.tokens.output / 1_000, unpriced: u.costEstimate!.unpriced };
+    };
+    const each = 0.05 * 8 + 0.05 * 0.4 + 0.001 * 40; // gpt-6.3-astra
+
+    const { d, cwd } = w.open();
+    await d.until("menus", () => d.state.models.length > 1);
+    expect(d.state.commands.map((c) => c.name)).toContain("usage");
+    expect(await cost(d)).toMatchObject({ usd: 0, requests: 0 });
+    d.act({ type: "set-model", model: "gpt-6.3-astra" });
+    api.route = (r) => (inputText(r).includes("parent-go") ? undefined : [say("child says hi")]);
+    api.script([callFn("spawn_agent", { task_name: "kid", message: "x", fork_turns: "none" }, "collaboration")], [say("spawned")]);
+    await d.turn("parent-go");
+    await d.until("child done", () => JSON.stringify(d.state.agents).includes("child says hi"));
+    api.script([say("two")]);
+    await d.turn("DROP-ME");
+    await d.until("idle", () => !d.state.busy);
+    const before = await cost(d);
+    expect(before.requests).toBe(api.requests.length);
+    expect(before.requests).toBeGreaterThanOrEqual(4); // spawn, its follow-up, the child, "two"
+    expect(before.usd).toBeCloseTo(before.requests * each);
+
+    // A rewind drops the turn, not what it cost.
+    d.act({ type: "rewind", messageId: d.state.messages.findLast((m) => m.role === "user")!.id });
+    await d.until("rewind", () => d.events.some((e) => e.type === "rewind"));
+    api.script([say("three")]);
+    await d.turn("next");
+    expect((await cost(d)).requests).toBe(before.requests + 1);
+
+    w.manager.stop(d.id);
+    await d.until("exit", () => d.exited);
+    const { d: r } = w.open(cwd, d.resumeKey);
+    await r.until("menus", () => r.state.commands.length > 0);
+    expect(await cost(r)).toMatchObject({ requests: before.requests + 1, unpriced: [] });
+
+    // Another session in the same CODEX_HOME isn't counted in.
+    const { d: other } = w.open();
+    await other.until("menus", () => other.state.commands.length > 0);
+    await other.turn("parent-go elsewhere");
+    expect((await cost(r)).requests).toBe(before.requests + 1);
+  }));
+
   it("compacts on /compact", () => world(async (w) => {
     const { api } = w;
     const { d } = w.open();

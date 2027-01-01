@@ -52,6 +52,9 @@ export interface SessionInfo {
    * prompt. Kept live by shell integration; always null for harnesses without
    * it (and while at the shell prompt). */
   currentCommand: string | null;
+  /** Chat session: how many background tasks are running (mirrors
+   * `ChatState.backgroundTasks`, so the session list can show it). */
+  backgroundTasks?: number;
   /** Terminal session sitting at a local sudo password prompt (shell integration). */
   sudoPrompt?: SudoPrompt;
 }
@@ -682,8 +685,20 @@ export interface ChatUsage {
   windows: ChatUsageWindow[];
   /** Cost accrued by the current session, USD. */
   sessionCostUsd: number;
+  /** Set when `sessionCostUsd` is our own estimate, not the harness's figure. */
+  costEstimate?: ChatCostEstimate;
   /** Capture time (ms since epoch). */
   at: number;
+}
+
+/** What a session cost priced from token counts is made of. */
+export interface ChatCostEstimate {
+  /** Disjoint: `input` excludes the cached and cache-write tokens. */
+  tokens: { input: number; cached: number; cacheWrite: number; output: number };
+  /** Models used without a known price, i.e. missing from the cost. */
+  unpriced: string[];
+  /** Where the prices come from, for display. */
+  basis: string;
 }
 
 /** Per-chat-session AI-assistant mode. Lives in `ChatState` (owned by the
@@ -867,6 +882,16 @@ export interface RewindPreview {
   deletions?: number;
 }
 
+/** Work the agent left running while the conversation moves on (a backgrounded
+ * shell command, sub-agent, …). `kind` is a display label the adapter resolves. */
+export interface BackgroundTask {
+  id: string;
+  kind: string;
+  description: string;
+  /** When it started (ms since epoch, server clock). */
+  startedAt: number;
+}
+
 /** A prompt waiting for the current turn to end (see `ChatState.scheduled`).
  * Images are display refs only — the resolved bytes stay server-side. */
 export interface ScheduledPrompt {
@@ -945,6 +970,8 @@ export interface ChatState {
   /** Sub-agent runs keyed by the tool-call id that spawned them (see AgentRun).
    * Flat and root-only; empty for harnesses that report no sub-agents. */
   agents: Record<string, AgentRun>;
+  /** Background tasks running right now; empty for harnesses that report none. */
+  backgroundTasks: BackgroundTask[];
 }
 
 /** Normalized streaming events a chat adapter emits. */
@@ -980,6 +1007,8 @@ export type ChatEvent =
   | { type: "queue"; queued: string[] }
   /** The scheduled-prompt list changed (replaces it wholesale). */
   | { type: "scheduled"; scheduled: ScheduledPrompt[] }
+  /** The live background tasks changed (replaces the list wholesale). */
+  | { type: "background-tasks"; tasks: BackgroundTask[] }
   | { type: "ui-request"; request: ChatUiRequest }
   | { type: "ui-request-done"; requestId: string }
   | { type: "notice"; level: "info" | "warning" | "error"; text: string }

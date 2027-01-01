@@ -37,6 +37,16 @@ describe("applyChatEvent", () => {
     });
   });
 
+  it("replaces the background-task list, and keeps it across turns", () => {
+    const task = { id: "t", kind: "Shell", description: "sleep 9", startedAt: 1 };
+    const state = reduce([
+      { type: "background-tasks", tasks: [task] },
+      { type: "busy", busy: false },
+    ]);
+    expect(state.backgroundTasks).toEqual([task]);
+    expect(reduce([{ type: "background-tasks", tasks: [] }], state).backgroundTasks).toEqual([]);
+  });
+
   it("echoes a user message into history", () => {
     const state = reduce([
       {

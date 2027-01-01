@@ -69,10 +69,10 @@ export function resolveMediaSrc(src: string, cwd?: string): MediaSrc {
   }
   const segs = normalize(rel);
   if (!segs) return blocked(OUTSIDE);
-  if (!segs.length || path.endsWith("/")) return blocked("not an image or video");
+  if (!segs.length || path.endsWith("/")) return blocked("not an image, video or audio file");
   const clean = segs.join("/");
   const media = mediaKindFor(clean);
-  if (!media) return blocked("not an image or video");
+  if (!media) return blocked("not an image, video or audio file");
   const root = cwd.endsWith("/") ? cwd : `${cwd}/`;
   return {
     kind: "local",

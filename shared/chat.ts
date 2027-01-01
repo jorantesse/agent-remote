@@ -146,6 +146,7 @@ export function emptyChatState(): ChatState {
     draft: "",
     autoPrompt: null,
     agents: {},
+    backgroundTasks: [],
   };
 }
 
@@ -337,6 +338,9 @@ export function applyChatEvent(state: ChatState, event: ChatEvent): ChatState {
 
     case "scheduled":
       return { ...state, scheduled: event.scheduled };
+
+    case "background-tasks":
+      return { ...state, backgroundTasks: event.tasks };
 
     case "ui-request":
       return {

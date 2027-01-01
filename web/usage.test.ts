@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { windowElapsedPct } from "./usage.js";
+import { costLine, tokenLine, windowElapsedPct } from "./usage.js";
 import type { ChatUsageWindow } from "../shared/protocol.js";
 
 const HOUR = 3_600_000;
@@ -50,5 +50,22 @@ describe("windowElapsedPct", () => {
     expect(windowElapsedPct(win({ windowMs: null }), NOW)).toBeNull();
     expect(windowElapsedPct(win({ windowMs: 0 }), NOW)).toBeNull();
     expect(windowElapsedPct(win({ resetsAt: "not a date" }), NOW)).toBeNull();
+  });
+});
+
+describe("estimated cost", () => {
+  const tokens = { input: 57, cached: 380_506, cacheWrite: 0, output: 8_688 };
+  const est = (unpriced: string[] = [], t = tokens) => ({ tokens: t, unpriced, basis: "b" });
+
+  it("never shows unpriced or absent usage as free", () => {
+    expect(costLine(0.8361, est())).toBe("Session cost: ≈ $0.84");
+    expect(costLine(0.002, est())).toBe("Session cost: under $0.01");
+    expect(costLine(0, est(["x"]))).toBe("No price known for x.");
+    expect(costLine(1, est(["x"]))).toBe("Session cost: ≈ $1.00, plus usage of x (no price known)");
+    expect(costLine(0, est([], { input: 0, cached: 0, cacheWrite: 0, output: 0 }))).toBe("No usage recorded yet.");
+  });
+
+  it("lists only the token classes that occurred", () => {
+    expect(tokenLine(tokens)).toBe("57 input · 380.5K cached · 8.7K output");
   });
 });

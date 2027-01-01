@@ -4,10 +4,10 @@
 
 /** Teaches the agent the one interface for showing media: a markdown image. */
 export const MEDIA_FRAMING =
-  "The user reads this session in a web UI that renders Markdown. To show them an image " +
-  "or short video (png, jpg, gif, webp, mp4, webm), save it inside the workspace folder " +
-  "and write ![description](relative/path.png) in your reply. Remote URLs and files " +
-  "outside the workspace are not displayed.";
+  "The user reads this session in a web UI that renders Markdown. To show them an image, " +
+  "short video or audio clip (png, jpg, gif, webp, mp4, webm, mp3, wav, ogg, m4a), " +
+  "save it inside the workspace folder and write ![description](relative/path.png) in your reply. " +
+  "Remote URLs and files outside the workspace are not displayed.";
 
 export function sessionFraming(o: {
   chat: boolean;

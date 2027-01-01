@@ -4,6 +4,7 @@
 
 import { Marked } from "marked";
 import type { AgentRun, ChatMessage, ChatPart } from "./protocol.js";
+import { mediaKindFor } from "./media.js";
 import { resolveMediaSrc } from "./mediaSrc.js";
 
 export const escapeHtml = (s: string): string =>
@@ -12,6 +13,11 @@ export const escapeHtml = (s: string): string =>
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+
+/** Names a media ref that isn't loaded, from its extension alone. */
+function mediaNoun(href: string): string {
+  return mediaKindFor(href.replace(/[?#].*$/, "")) ?? "image";
+}
 
 /** An agent's `![alt](src)`: workspace media via /api/media, anything else a chip. */
 export function renderMediaTag(
@@ -32,6 +38,16 @@ export function renderMediaTag(
           `<video class="chat-md-video" src="${url}" controls loop playsinline` +
           ` preload="metadata" data-path="${path}"${titleAttr}></video>`
         );
+      if (src.media === "audio") {
+        // A player shows nothing of its content, so the alt is a visible label.
+        const label = escapeHtml(alt || src.path.split("/").pop()!);
+        return (
+          `<span class="chat-md-audio-box"${titleAttr}>` +
+          `<span class="chat-md-audio-label">${label}</span>` +
+          `<audio class="chat-md-audio" src="${url}" controls preload="metadata"` +
+          ` aria-label="${label}" data-path="${path}"></audio></span>`
+        );
+      }
       return (
         `<a class="chat-md-media" href="${url}" target="_blank" rel="noopener">` +
         `<img class="chat-md-image" src="${url}" ${altAttr}${titleAttr}` +
@@ -44,14 +60,17 @@ export function renderMediaTag(
       // A link, never an inline load: opening it is the user's explicit choice.
       return (
         `<a class="chat-md-media-blocked remote" href="${escapeHtml(src.url)}"` +
-        ` target="_blank" rel="noopener noreferrer">External image` +
+        ` target="_blank" rel="noopener noreferrer">External ${mediaNoun(href)}` +
         `${alt ? `: ${escapeHtml(alt)}` : ""} (${escapeHtml(src.host)})</a>`
       );
-    case "blocked":
+    case "blocked": {
+      const noun = mediaNoun(href);
       return (
         `<span class="chat-md-media-blocked" title="${escapeHtml(src.reason)}">` +
-        `Image not shown: ${escapeHtml(alt || href)} (${escapeHtml(src.reason)})</span>`
+        `${noun[0].toUpperCase()}${noun.slice(1)} not shown: ` +
+        `${escapeHtml(alt || href)} (${escapeHtml(src.reason)})</span>`
       );
+    }
   }
 }
 

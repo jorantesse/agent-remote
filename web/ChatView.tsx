@@ -12,6 +12,7 @@ import {
 } from "react";
 import { writeClipboard } from "./clipboard";
 import type {
+  BackgroundTask,
   AgentRun,
   AssistantDecision,
   AssistantTrace,
@@ -43,8 +44,9 @@ import type { Client } from "./client";
 import { QuickSetup } from "./QuickSetup";
 import { emojiQuery, matchEmojis, type Emoji } from "./emoji";
 import { linkRuns } from "./linkify";
-import { formatReset, relativeTime } from "./time";
-import { windowElapsedPct } from "./usage";
+import { backgroundLabel } from "./backgroundLabel";
+import { displayLocale, formatReset, relativeTime } from "./time";
+import { costLine, tokenLine, windowElapsedPct } from "./usage";
 
 // Chat-bubble view for chat sessions (ui: "chat"). Harness-agnostic: renders the
 // client's normalized ChatState, sends ChatActions back. Lazy-loaded so marked
@@ -419,11 +421,12 @@ function setCopyState(btn: HTMLElement, state: CopyState) {
 /** A missing/unreadable agent image reads as a chip naming the path, not a broken icon. */
 function onMediaError(e: Event) {
   const el = e.target as HTMLElement;
-  if (!el.matches?.(".chat-md-image, .chat-md-video")) return;
+  if (!el.matches?.(".chat-md-image, .chat-md-video, .chat-md-audio")) return;
   const chip = document.createElement("span");
   chip.className = "chat-md-media-blocked";
-  chip.textContent = `${el.tagName === "VIDEO" ? "Video" : "Image"} not found: ${el.dataset.path ?? el.getAttribute("alt") ?? ""}`;
-  (el.closest(".chat-md-media") ?? el).replaceWith(chip);
+  const noun = { VIDEO: "Video", AUDIO: "Audio" }[el.tagName] ?? "Image";
+  chip.textContent = `${noun} not found: ${el.dataset.path ?? el.getAttribute("alt") ?? ""}`;
+  (el.closest(".chat-md-media, .chat-md-audio-box") ?? el).replaceWith(chip);
 }
 
 /** Delegated click for the injected code-block buttons. */
@@ -1557,7 +1560,7 @@ function UsagePanel({
       </div>
       {usage === null ? (
         <div className="chat-usage-empty">Loading…</div>
-      ) : !usage.available ? (
+      ) : usage.costEstimate ? null : !usage.available ? (
         <div className="chat-usage-empty">
           Plan limits aren’t reported for this session.
         </div>
@@ -1601,11 +1604,61 @@ function UsagePanel({
           )}
         </div>
       )}
-      {usage && usage.sessionCostUsd > 0 && (
+      {usage?.costEstimate && (
+        <div className="chat-usage-estimate">
+          <div>{costLine(usage.sessionCostUsd, usage.costEstimate)}</div>
+          <div className="chat-usage-legend">{tokenLine(usage.costEstimate.tokens)}</div>
+          <div className="chat-usage-legend">
+            Estimate from {usage.costEstimate.basis}. Your bill may differ.
+          </div>
+        </div>
+      )}
+      {usage && !usage.costEstimate && usage.sessionCostUsd > 0 && (
         <div className="chat-usage-cost">
           Session cost: ${usage.sessionCostUsd.toFixed(2)}
         </div>
       )}
+    </div>
+  );
+}
+
+// What the agent left running in the background, and for how long.
+function TasksPanel({
+  tasks,
+  onClose,
+}: {
+  tasks: BackgroundTask[];
+  onClose: () => void;
+}) {
+  // Re-render while open so the elapsed times keep moving.
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => tick((n) => n + 1), 30_000);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="chat-usage-panel" role="dialog" aria-label="Background tasks">
+      <div className="chat-usage-head">
+        <span className="chat-usage-title">Background tasks</span>
+        <span className="chat-usage-actions">
+          <button type="button" onClick={onClose} title="Close" aria-label="Close">
+            ×
+          </button>
+        </span>
+      </div>
+      <div className="chat-tasks-list">
+        {tasks.map((t) => (
+          <div className="chat-tasks-item" key={t.id}>
+            <div className="chat-tasks-meta">
+              <span>{t.kind}</span>
+              <span title={new Date(t.startedAt).toLocaleString(displayLocale())}>
+                {relativeTime(t.startedAt)}
+              </span>
+            </div>
+            <div className="chat-tasks-desc">{t.description}</div>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -1888,6 +1941,12 @@ export function ChatView({
   const [dragOver, setDragOver] = useState(false);
   // Usage indicator: which sessions expose `/usage`, and whether the panel is open.
   const [usageOpen, setUsageOpen] = useState(false);
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const taskCount = exited ? 0 : state.backgroundTasks.length;
+  // Don't let the next task pop the panel back open.
+  useEffect(() => {
+    if (!taskCount) setTasksOpen(false);
+  }, [taskCount]);
   // Rewind: the picker (`/rewind`) and the confirmation for one prompt. Both are
   // per-session, so unlike `/resume` nothing is lifted into App.
   const [rewindPickerOpen, setRewindPickerOpen] = useState(false);
@@ -2406,6 +2465,13 @@ export function ChatView({
     );
   };
 
+  // Backtick key: wraps a selection, else types one.
+  const typeBacktick = () => {
+    const ta = textareaRef.current;
+    const selected = ta ? draft.slice(ta.selectionStart, ta.selectionEnd) : "";
+    insertAtCursor(selected ? `\`${selected}\`` : "`");
+  };
+
   const replaceRange = (start: number, end: number, text: string) => {
     setDraft(draft.slice(0, start) + text + draft.slice(end));
     const at = start + text.length;
@@ -2518,6 +2584,7 @@ export function ChatView({
       {(state.models.length > 0 ||
         state.efforts.length > 0 ||
         state.modes.length > 0 ||
+        taskCount > 0 ||
         state.commands.some((c) => c.name === "usage")) && (
         <div className="chat-header">
           {modelGroups.length > 0 && (
@@ -2563,6 +2630,30 @@ export function ChatView({
               }
             />
           )}
+          {taskCount > 0 && (
+            <div className="chat-usage-wrap chat-tasks-wrap">
+              <button
+                type="button"
+                className={`chat-usage-btn chat-tasks-btn${tasksOpen ? " open" : ""}`}
+                title={backgroundLabel(taskCount)}
+                aria-label={backgroundLabel(taskCount)}
+                aria-expanded={tasksOpen}
+                onClick={() => {
+                  setTasksOpen(!tasksOpen);
+                  setUsageOpen(false);
+                }}
+              >
+                <span className="status-dot running busy" />
+                {taskCount} {taskCount === 1 ? "task" : "tasks"}
+              </button>
+              {tasksOpen && (
+                <TasksPanel
+                  tasks={state.backgroundTasks}
+                  onClose={() => setTasksOpen(false)}
+                />
+              )}
+            </div>
+          )}
           {state.commands.some((c) => c.name === "usage") && (
             <div className="chat-usage-wrap">
               <button
@@ -2574,6 +2665,7 @@ export function ChatView({
                 onClick={() => {
                   const next = !usageOpen;
                   setUsageOpen(next);
+                  setTasksOpen(false);
                   // Refresh on open so the numbers are current.
                   if (next) client.chatAction(sessionId, { type: "usage" });
                 }}
@@ -2780,7 +2872,7 @@ export function ChatView({
             aria-label="Backtick"
             // Keep focus so the mobile keyboard stays up.
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => insertAtCursor("`")}
+            onClick={typeBacktick}
           >
             `
           </button>
